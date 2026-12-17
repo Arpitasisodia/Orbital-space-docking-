@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orbital Space Docking Explorable</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body { margin: 0; background: #070b19; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 10px; min-height: 100vh; }
+    .header { text-align: center; max-width: 650px; width: 100%; }
+    h1 { font-size: 1.2rem; margin: 4px 0; color: #38bdf8; }
+    .stage-bar { display: flex; gap: 5px; justify-content: center; margin: 8px 0; flex-wrap: wrap; }
+    .stage-btn { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: bold; cursor: pointer; }
+    .stage-btn.active { background: #0284c7; color: #ffffff; border-color: #38bdf8; }
+    .concept-box { background: #0f172a; border-left: 3px solid #38bdf8; padding: 8px 12px; font-size: 0.82rem; color: #cbd5e1; border-radius: 6px; margin-bottom: 8px; text-align: left; }
+    .hud { display: flex; gap: 12px; background: #0f172a; border: 1px solid #1e293b; padding: 6px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 0.82rem; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 650px; }
+    .hud span { font-weight: bold; color: #38bdf8; }
+    .hud .danger { color: #f87171; }
+    .hud .safe { color: #4ade80; }
+    canvas { background: radial-gradient(circle at center, #0f172a 0%, #020617 100%); border: 2px solid #334155; border-radius: 10px; width: 100%; max-width: 650px; height: 230px; touch-action: none; }
+    #message { margin: 8px 0; font-weight: bold; font-size: 0.9rem; min-height: 22px; text-align: center; }
+    .sandbox-panel { display: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; width: 100%; max-width: 650px; margin-bottom: 8px; font-size: 0.82rem; }
+    .sandbox-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0; }
+    .sandbox-row input { flex: 1; }
+    .quiz-panel { display: none; background: #0f172a; border: 1px solid #38bdf8; border-radius: 10px; padding: 14px; width: 100%; max-width: 650px; margin-bottom: 8px; font-size: 0.88rem; }
+    .quiz-opt { display: block; width: 100%; text-align: left; background: #1e293b; color: #f8fafc; border: 1px solid #475569; padding: 10px; border-radius: 8px; margin-top: 8px; font-size: 0.84rem; cursor: pointer; }
+    .bottom-deck { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 4px; }
+    .controls { display: grid; grid-template-columns: repeat(3, 70px); grid-template-rows: repeat(2, 50px); gap: 6px; }
+    .ctrl-btn { background: #1e293b; color: #f8fafc; border: 2px solid #38bdf8; border-radius: 10px; font-size: 0.92rem; font-weight: bold; touch-action: manipulation; cursor: pointer; }
+    .ctrl-btn:active { background: #38bdf8; color: #0f172a; }
+    .action-btns { display: flex; flex-direction: column; gap: 8px; }
+    .util-btn { background: #1e293b; color: #e2e8f0; border: 1px solid #64748b; padding: 8px 14px; border-radius: 8px; font-size: 0.84rem; font-weight: bold; cursor: pointer; }
+    .next-btn { background: #16a34a; border-color: #4ade80; color: #ffffff; display: none; }
+    footer { margin-top: auto; padding-top: 14px; font-size: 0.75rem; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🚀 Orbital Space Docking Explorable</h1>
+    <div class="stage-bar">
+      <button class="stage-btn active" onclick="setStage(1)" id="tab1">1. Inertia</button>
+      <button class="stage-btn" onclick="setStage(2)" id="tab2">2. 2D Align</button>
+      <button class="stage-btn" onclick="setStage(3)" id="tab3">3. Moving Orbit</button>
+      <button class="stage-btn" onclick="setStage(4)" id="tab4">4. Physics Lab</button>
+      <button class="stage-btn" onclick="setStage(5)" id="tab5">5. Flight Exam</button>
+    </div>
+    <div class="concept-box" id="conceptText"></div>
+  </div>
+  <div class="hud" id="hudBar">
+    <div>Fuel: <span id="fuelText">100%</span></div>
+    <div>Speed: <span id="speedText" class="safe">0.00 m/s</span> (Max: 1.5)</div>
+    <div>Distance: <span id="distText">0 m</span></div>
+  </div>
+  <div class="sandbox-panel" id="sandboxPanel">
+    <div class="sandbox-row"><label>Spacecraft Mass: <strong id="massVal">1.0x</strong></label><input type="range" id="massSlider" min="0.5" max="3.0" step="0.5" value="1.0" oninput="updatePhysicsParams()"></div>
+    <div class="sandbox-row"><label>Thruster Force: <strong id="forceVal">1.0x</strong></label><input type="range" id="forceSlider" min="0.5" max="2.5" step="0.5" value="1.0" oninput="updatePhysicsParams()"></div>
+  </div>
+  <div class="quiz-panel" id="quizPanel">
+    <div id="quizQuestion" style="font-weight:bold; color:#38bdf8;"></div>
+    <div id="quizOptions"></div>
+    <div id="quizFeedback" style="margin-top:8px; font-weight:bold;"></div>
+  </div>
+  <canvas id="spaceCanvas" width="650" height="230"></canvas>
+  <div id="message">Dock gently with the green port!</div>
+  <div class="bottom-deck" id="controlDeck">
+    <div class="controls">
+      <div></div><button class="ctrl-btn" id="btnUp">▲ UP</button><div></div>
+      <button class="ctrl-btn" id="btnLeft">◀ LEFT</button><button class="ctrl-btn" id="btnDown">▼ DOWN</button><button class="ctrl-btn" id="btnRight">▶ RIGHT</button>
+    </div>
+    <div class="action-btns">
+      <button class="util-btn" onclick="resetGame()">🔄 Retry Stage</button>
+      <button class="util-btn next-btn" id="nextBtn" onclick="nextStage()">Next Stage ➔</button>
+    </div>
+  </div>
+  <footer>Built by Arpita for the Hour of AI Explorables Challenge</footer>
+  <script>
+    const c=document.getElementById("spaceCanvas"),x=c.getContext("2d");
+    const stars=Array.from({length:45},()=>({x:Math.random()*650,y:Math.random()*230,r:Math.random()*1.5+0.5}));
+    let st=1,ship,stn,keys,over,mMult=1,fMult=1,qIdx=0;
+    const info={1:"<strong>Stage 1 — Inertia:</strong> No air friction in space! Tap <b>RIGHT</b> to move, then <b>LEFT</b> to brake before the green port.",2:"<strong>Stage 2 — 2D Align:</strong> Off-center start with 65% fuel. Align vertically first, then approach gently!",3:"<strong>Stage 3 — Moving Orbit:</strong> Target satellite is drifting! Match its vertical motion to dock safely.",4:"<strong>Stage 4 — Physics Lab (F = m × a):</strong> Adjust Mass and Force sliders below to test acceleration!",5:"<strong>Stage 5 — Flight Exam:</strong> Answer 3 orbital physics questions to earn your certificate!"};
+    const quiz=[{q:"1. Why fire reverse thrusters before docking?",opts:["Air speeds you up","No friction in space; inertia keeps you moving","Gravity pushes ports apart"],ans:1},{q:"2. At 3.0x Mass with 1.0x Force, what happens?",opts:["Acceleration drops (a = F/m), needing earlier braking","Ship stops automatically","Fuel lasts 3x longer"],ans:0},{q:"3. How do you dock with a drifting satellite?",opts:["Match its speed so relative velocity stays under 1.5 m/s","Fly at maximum speed","Use 100% fuel"],ans:0}];
+    function updatePhysicsParams(){mMult=+document.getElementById("massSlider").value;fMult=+document.getElementById("forceSlider").value;document.getElementById("massVal").textContent=mMult.toFixed(1)+"x";document.getElementById("forceVal").textContent=fMult.toFixed(1)+"x";}
+    function loadQuiz(){const q=quiz[qIdx],fb=document.getElementById("quizFeedback"),box=document.getElementById("quizOptions");document.getElementById("quizQuestion").textContent=q.q;fb.textContent="";box.innerHTML="";q.opts.forEach((t,i)=>{const b=document.createElement("button");b.className="quiz-opt";b.textContent=t;b.onclick=()=>{if(i===q.ans){fb.style.color="#4ade80";if(qIdx<2){fb.textContent="✅ Correct! Next...";setTimeout(()=>{qIdx++;loadQuiz();},800);}else fb.textContent="🏆 MISSION COMPLETE! You mastered Orbital Docking!";}else{fb.style.color="#f87171";fb.textContent="❌ Try again! Think about Stages 1–4.";}};box.appendChild(b);});}
+    function setStage(n){st=n;for(let i=1;i<=5;i++)document.getElementById("tab"+i).classList.toggle("active",i===n);document.getElementById("conceptText").innerHTML=info[n];document.getElementById("sandboxPanel").style.display=n===4?"block":"none";const q=n===5;document.getElementById("quizPanel").style.display=q?"block":"none";c.style.display=q?"none":"block";document.getElementById("hudBar").style.display=q?"none":"flex";document.getElementById("controlDeck").style.display=q?"none":"flex";document.getElementById("message").style.display=q?"none":"block";if(q){qIdx=0;loadQuiz();}else resetGame();}
+    function nextStage(){if(st<5)setStage(st+1);}
+    function resetGame(){keys={up:0,down:0,left:0,right:0};over=0;document.getElementById("nextBtn").style.display="none";const m=document.getElementById("message");m.style.color="#e2e8f0";if(st===1){ship={x:85,y:115,vx:0,vy:0,fuel:100,t:""};stn={x:530,y:115,vy:0,w:54,h:76};m.textContent="Straight-line approach: accelerate and brake!";}else if(st===2){ship={x:85,y:45,vx:0,vy:0,fuel:65,t:""};stn={x:530,y:170,vy:0,w:54,h:76};m.textContent="Align height and save your 65% fuel!";}else if(st===3){ship={x:85,y:115,vx:0,vy:0,fuel:85,t:""};stn={x:530,y:115,vy:0.55,w:54,h:76};m.textContent="Target is drifting! Match its vertical motion.";}else{ship={x:85,y:60,vx:0,vy:0,fuel:100,t:""};stn={x:530,y:150,vy:0.4,w:54,h:76};m.textContent="Test Mass & Force sliders while docking!";}}
+  [["btnUp","up"],["btnDown","down"],["btnLeft","left"],["btnRight","right"]].forEach(([id,d])=>{const b=document.getElementById(id),s=e=>{e.preventDefault();keys[d]=1;},u=e=>{e.preventDefault();keys[d]=0;};b.addEventListener("touchstart",s);b.addEventListener("touchend",u);b.addEventListener("mousedown",s);b.addEventListener("mouseup",u);b.addEventListener("mouseleave",u);});
+    function loop(){if(!over&&st!==5){const a=st===4?(0.042*fMult)/mMult:0.042,fb=st===4?0.14*fMult:0.14;ship.t="";if(ship.fuel>0){if(keys.up){ship.vy-=a;ship.fuel-=fb;ship.t="up";}if(keys.down){ship.vy+=a;ship.fuel-=fb;ship.t="down";}if(keys.left){ship.vx-=a;ship.fuel-=fb;ship.t="left";}if(keys.right){ship.vx+=a;ship.fuel-=fb;ship.t="right";}}if(ship.fuel<0)ship.fuel=0;ship.x+=ship.vx;ship.y+=ship.vy;if(stn.vy){stn.y+=stn.vy;if(stn.y<65||stn.y>165)stn.vy*=-1;}if(ship.x<20){ship.x=20;ship.vx=0;}if(ship.y<18){ship.y=18;ship.vy=0;}if(ship.y>212){ship.y=212;ship.vy=0;}const spd=Math.hypot(ship.vx,ship.vy-stn.vy),px=stn.x-27,dist=Math.hypot(px-(ship.x+20),stn.y-ship.y);document.getElementById("fuelText").textContent=Math.round(ship.fuel)+"%";const se=document.getElementById("speedText");se.textContent=spd.toFixed(2)+" m/s";se.className=spd>1.5?"danger":"safe";document.getElementById("distText").textContent=Math.round(dist)+" m";if(ship.x+20>=px&&ship.x-18<=stn.x+27&&Math.abs(ship.y-stn.y)<46){over=1;const ok=Math.abs(ship.y-stn.y)<15,m=document.getElementById("message");if(ok&&spd<=1.5){m.textContent="✅ HARD CAPTURE! Stage "+st+" Complete!";m.style.color="#4ade80";if(st<5)document.getElementById("nextBtn").style.display="block";}else if(!ok){m.textContent="💥 MISALIGNED! Aim for the green port.";m.style.color="#f87171";}else{m.textContent="💥 TOO FAST! Speed was "+spd.toFixed(2)+" m/s.";m.style.color="#f87171";}}}if(st!==5){x.clearRect(0,0,650,230);x.fillStyle="#fff";stars.forEach(s=>{x.beginPath();x.arc(s.x,s.y,s.r,0,6.29);x.fill();});x.strokeStyle="rgba(34,197,94,0.25)";x.setLineDash([5,5]);x.beginPath();x.moveTo(0,stn.y);x.lineTo(stn.x-27,stn.y);x.stroke();x.setLineDash([]);x.fillStyle="#475569";x.fillRect(stn.x-27,stn.y-38,54,76);x.fillStyle="#1d4ed8";x.fillRect(stn.x-12,stn.y-65,24,26);x.fillRect(stn.x-12,stn.y+39,24,26);x.fillStyle="#22c55e";x.fillRect(stn.x-33,stn.y-13,6,26);x.fillStyle="#f97316";if(ship.t==="right")x.fillRect(ship.x-28,ship.y-4,11,8);if(ship.t==="left")x.fillRect(ship.x+20,ship.y-4,11,8);if(ship.t==="up")x.fillRect(ship.x-4,ship.y+12,8,11);if(ship.t==="down")x.fillRect(ship.x-4,ship.y-23,8,11);x.fillStyle="#e2e8f0";x.beginPath();x.moveTo(ship.x+20,ship.y);x.lineTo(ship.x-16,ship.y-12);x.lineTo(ship.x-16,ship.y+12);x.closePath();x.fill();x.fillStyle="#38bdf8";x.fillRect(ship.x+16,ship.y-4,6,8);}requestAnimationFrame(loop);}
+    setStage(1);loop();
+  </script>
+</body>
+
+</html>
